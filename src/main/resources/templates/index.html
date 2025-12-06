@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <title>SmartFin - Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
+
+    <style>
+        body { background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%); min-height: 100vh; font-family: 'Segoe UI', sans-serif; padding-top: 80px; }
+        .glass { background: rgba(255, 255, 255, 0.7); backdrop-filter: blur(10px); border-radius: 15px; border: 1px solid rgba(255, 255, 255, 0.18); box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.15); }
+        .balance-card { background: linear-gradient(45deg, #11998e, #38ef7d); color: white; }
+
+        .navbar { transition: all 0.3s ease; }
+        .nav-link { font-weight: 500; color: #555 !important; transition: color 0.2s; }
+        .nav-link:hover { color: #11998e !important; }
+    </style>
+</head>
+<body>
+
+<nav class="navbar navbar-expand-lg glass fixed-top px-4 m-3 mt-2">
+    <div class="container-fluid">
+        <a class="navbar-brand fw-bold fs-4" href="#"><i class="fas fa-wallet text-success me-2"></i>SmartFin</a>
+        <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav"><span class="navbar-toggler-icon"></span></button>
+        <div class="collapse navbar-collapse" id="navbarNav">
+            <ul class="navbar-nav mx-auto">
+                <li class="nav-item"><a class="nav-link" href="#"><i class="fas fa-home me-1"></i> Dashboard</a></li>
+                <li class="nav-item"><a class="nav-link" href="#formsSection"><i class="fas fa-plus-circle me-1"></i> Add Transaction</a></li>
+                <li class="nav-item"><a class="nav-link" href="#loanSection"><i class="fas fa-hand-holding-usd me-1"></i> Loans</a></li>
+                <li class="nav-item"><a class="nav-link" href="#historySection"><i class="fas fa-history me-1"></i> History</a></li>
+            </ul>
+            <div class="d-flex align-items-center mt-2 mt-lg-0 gap-2">
+                <div class="d-flex align-items-center bg-white bg-opacity-50 rounded-pill px-3 py-1 border">
+                    <i class="fas fa-user-circle fa-lg text-success me-2"></i>
+                    <div class="d-flex flex-column" style="line-height: 1;">
+                        <span class="small text-muted" style="font-size: 0.7rem;">Signed in as</span>
+                        <span class="fw-bold text-dark" style="font-size: 0.9rem;" th:text="${user.username}">User</span>
+                    </div>
+                </div>
+                <form th:action="@{/logout}" method="post" class="m-0"><button class="btn btn-outline-danger btn-sm rounded-pill px-3 fw-bold" title="Logout"><i class="fas fa-sign-out-alt"></i></button></form>
+            </div>
+        </div>
+    </div>
+</nav>
+
+<div class="container">
+
+    <div th:if="${error}" class="alert alert-danger glass border-danger fw-bold text-center"><i class="fas fa-ban me-2"></i> <span th:text="${error}"></span></div>
+    <div th:if="${warning}" class="alert alert-warning glass border-warning fw-bold text-center"><i class="fas fa-exclamation-triangle me-2"></i> <span th:text="${warning}"></span></div>
+
+    <div class="row mb-4 g-3">
+        <div class="col-md-4">
+            <div class="card glass balance-card h-100 p-4 text-center border-0">
+                <h5 class="opacity-75">Net Balance</h5>
+                <h1 class="display-4 fw-bold" id="userBalance" th:data-balance="${balance}" th:text="'৳ ' + ${balance}">৳ 0.0</h1>
+                <div class="mt-3">
+                    <div class="d-flex justify-content-between text-white small"><span>Goal Progress</span><span th:text="${goalProgress} + '%'">0%</span></div>
+                    <div class="progress bg-white bg-opacity-25" style="height: 10px;"><div class="progress-bar bg-warning" th:style="'width: ' + ${goalProgress} + '%'"></div></div>
+                </div>
+                <div class="d-flex gap-2 justify-content-center mt-3">
+                    <button class="btn btn-sm btn-light rounded-pill text-success fw-bold" data-bs-toggle="modal" data-bs-target="#goalModal">Goal</button>
+                    <a href="/export-pdf" class="btn btn-sm btn-outline-light rounded-pill">PDF</a>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card glass h-100 p-3 border-0">
+                <h6 class="text-secondary ps-3">Expense Breakdown</h6>
+                <div style="height: 200px; position: relative;"><canvas id="expenseChart"></canvas></div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card glass h-100 p-3 border-0">
+                <h6 class="text-secondary ps-3">Loan Status</h6>
+                <div style="height: 200px; position: relative;"><canvas id="loanChart"></canvas></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="formsSection" class="row mb-4 g-3 pt-4">
+        <div class="col-md-6">
+            <div class="card glass p-3 border-0">
+                <h6 class="text-success"><i class="fas fa-arrow-down me-1"></i>Add Income</h6>
+                <form th:action="@{/addIncome}" th:object="${newIncome}" method="post" class="d-flex gap-2">
+                    <input type="number" th:field="*{amount}" class="form-control" placeholder="Amount" min="1" step="any" required>
+                    <input type="text" th:field="*{description}" class="form-control" placeholder="Source (Text only)" pattern="[a-zA-Z\s]+" title="Letters only" required>
+                    <select th:field="*{category}" class="form-select">
+                        <option value="Salary">Salary</option>
+                        <option value="Business">Business</option>
+                        <option value="Freelance">Freelance</option>
+                        <option value="Investment">Investment</option>
+                        <option value="Rental">Rental</option>
+                        <option value="Gift">Gift</option>
+                        <option value="Refund">Refund</option>
+                        <option value="Interest">Interest</option>
+                        <option value="Other">Other</option>
+                    </select>
+                    <button class="btn btn-success"><i class="fas fa-plus"></i></button>
+                </form>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="card glass p-3 border-0">
+                <h6 class="text-danger"><i class="fas fa-arrow-up me-1"></i>Add Expense</h6>
+                <form id="expenseForm" th:action="@{/addExpense}" th:object="${newExpense}" method="post" class="d-flex gap-2">
+                    <input type="number" id="expenseInput" th:field="*{amount}" class="form-control" placeholder="Amount" min="1" step="any" required>
+                    <input type="text" th:field="*{description}" class="form-control" placeholder="Item (Text only)" pattern="[a-zA-Z\s]+" title="Letters only" required>
+                    <select th:field="*{category}" class="form-select">
+                        <option value="Food">Food</option>
+                        <option value="Transport">Transport</option>
+                        <option value="Shopping">Shopping</option>
+                        <option value="Utilities">Utilities</option>
+                        <option value="Medical">Medical</option>
+                        <option value="Entertainment">Entertainment</option>
+                        <option value="Debt Pay">Debt Payment</option>
+                        <option value="Groceries">Groceries</option>
+                        <option value="Education">Education</option>
+                        <option value="Insurance">Insurance</option>
+                        <option value="Charity">Charity</option>
+                        <option value="Other">Other</option>
+                    </select>
+                    <button type="button" onclick="attemptExpense()" class="btn btn-danger"><i class="fas fa-plus"></i></button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div id="loanSection" class="row mb-4 g-3 pt-4">
+        <div class="col-12">
+            <div class="card glass p-4 border-0">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="text-primary"><i class="fas fa-handshake me-2"></i>Loan Manager</h5>
+                    <button class="btn btn-primary btn-sm rounded-pill shadow-sm" data-bs-toggle="modal" data-bs-target="#loanModal"><i class="fas fa-plus me-1"></i>Add Loan</button>
+                </div>
+                <div class="row">
+                    <div class="col-md-6 border-end">
+                        <h6 class="text-danger">Personal Debt (I Owe)</h6>
+                        <ul class="list-group list-group-flush">
+                            <li th:each="loan : ${myDebts}" class="list-group-item bg-transparent d-flex justify-content-between align-items-center">
+                                <div>
+                                    <span class="fw-bold" th:text="${loan.personName}"></span><br>
+                                    <a th:href="@{'https://wa.me/88' + ${loan.phoneNumber}(text='Hi ' + ${loan.personName} + ', I wanted to update you about my loan of ৳' + ${loan.amount})}" target="_blank" class="text-decoration-none small text-success"><i class="fab fa-whatsapp"></i> <span th:text="${loan.phoneNumber}"></span></a>
+                                </div>
+                                <div class="text-end">
+                                    <span class="text-danger fw-bold me-2" th:text="'৳ ' + ${loan.amount}"></span>
+                                    <button class="btn btn-sm btn-light text-primary" th:onclick="openLoanEditModal([[${loan.id}]], [[${loan.personName}]], [[${loan.phoneNumber}]], [[${loan.amount}]], 'PAYABLE')"><i class="fas fa-pen"></i></button>
+                                    <a th:href="@{'/deleteLoan/' + ${loan.id}}" class="btn btn-sm btn-light text-danger"><i class="fas fa-trash"></i></a>
+                                </div>
+                            </li>
+                        </ul>
+                    </div>
+                    <div class="col-md-6">
+                        <h6 class="text-success">Receivables (Owes Me)</h6>
+                        <ul class="list-group list-group-flush">
+                            <li th:each="loan : ${peopleDebts}" class="list-group-item bg-transparent d-flex justify-content-between align-items-center">
+                                <div>
+                                    <span class="fw-bold" th:text="${loan.personName}"></span><br>
+                                    <a th:href="@{'https://wa.me/88' + ${loan.phoneNumber}(text='Hi ' + ${loan.personName} + ', gentle reminder about the loan of ৳' + ${loan.amount})}" target="_blank" class="text-decoration-none small text-success"><i class="fab fa-whatsapp"></i> <span th:text="${loan.phoneNumber}"></span></a>
+                                </div>
+                                <div class="text-end">
+                                    <span class="text-success fw-bold me-2" th:text="'৳ ' + ${loan.amount}"></span>
+                                    <button class="btn btn-sm btn-light text-primary" th:onclick="openLoanEditModal([[${loan.id}]], [[${loan.personName}]], [[${loan.phoneNumber}]], [[${loan.amount}]], 'RECEIVABLE')"><i class="fas fa-pen"></i></button>
+                                    <a th:href="@{'/deleteLoan/' + ${loan.id}}" class="btn btn-sm btn-light text-danger"><i class="fas fa-trash"></i></a>
+                                </div>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="historySection" class="card glass p-4 border-0 pt-4">
+        <h5 class="text-secondary mb-3"><i class="fas fa-history me-2"></i>History</h5>
+        <div class="table-responsive"><table class="table table-hover"><thead><tr><th>Date</th><th>Desc</th><th>Category</th><th>Amount</th><th>Edit</th></tr></thead><tbody><tr th:each="t : ${transactions}"><td th:text="${t.date}"></td><td th:text="${t.description}"></td><td><span class="badge bg-secondary" th:text="${t.category}"></span></td><td th:text="${t.amount}" th:class="${t.type == 'Income'} ? 'text-success fw-bold' : 'text-danger fw-bold'"></td><td><button class="btn btn-sm btn-outline-primary rounded-circle" th:onclick="openEditModal([[${t.id}]], [[${t.amount}]], [[${t.description}]], [[${t.category}]])"><i class="fas fa-pen"></i></button></td></tr></tbody></table></div>
+    </div>
+</div>
+
+<div class="modal fade" id="warningModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content glass border-warning">
+            <div class="modal-body text-center p-4">
+                <i class="fas fa-exclamation-circle text-warning fa-3x mb-3"></i>
+                <h4 class="fw-bold">Expensive Purchase!</h4>
+                <p>This is more than 50% of your remaining balance.</p>
+                <div class="d-flex justify-content-center gap-3 mt-4">
+                    <button type="button" class="btn btn-secondary px-4" data-bs-dismiss="modal">No</button>
+                    <button type="button" class="btn btn-warning px-4 fw-bold" onclick="document.getElementById('expenseForm').submit()">Yes</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="loanModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content glass">
+            <div class="modal-body">
+                <form th:action="@{/addLoan}" th:object="${newLoan}" method="post">
+                    <input type="text" th:field="*{personName}" class="form-control mb-2" placeholder="Name (Letters Only)" pattern="[a-zA-Z\s]+" title="No numbers allowed" required>
+                    <input type="text" th:field="*{phoneNumber}" class="form-control mb-2" placeholder="Phone (e.g. 017...)" pattern="^(?:88)?(01[3-9]\d{8})$" title="Valid BD Number (017...)" required>
+                    <input type="number" th:field="*{amount}" class="form-control mb-2" placeholder="Amount" min="1" required>
+                    <select th:field="*{type}" class="form-select mb-3">
+                        <option value="PAYABLE">I Owe</option>
+                        <option value="RECEIVABLE">Owes Me</option>
+                    </select>
+                    <button class="btn btn-primary w-100">Save</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="loanEditModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content glass">
+            <div class="modal-body">
+                <form th:action="@{/updateLoan}" method="post">
+                    <input type="hidden" name="id" id="editLoanId">
+                    <div class="mb-2">
+                        <label>Name</label>
+                        <input type="text" name="personName" id="editLoanName" class="form-control" pattern="[a-zA-Z\s]+" title="Letters only" required>
+                    </div>
+                    <div class="mb-2">
+                        <label>Phone</label>
+                        <input type="text" name="phoneNumber" id="editLoanPhone" class="form-control" pattern="^(?:88)?(01[3-9]\d{8})$" title="Valid BD Number" required>
+                    </div>
+                    <div class="mb-2">
+                        <label>Amount</label>
+                        <input type="number" name="amount" id="editLoanAmount" class="form-control" min="1" step="any" required>
+                    </div>
+                    <div class="mb-3">
+                        <label>Type</label>
+                        <select name="type" id="editLoanType" class="form-select">
+                            <option value="PAYABLE">I Owe</option>
+                            <option value="RECEIVABLE">Owes Me</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">Update Loan</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="editModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content glass">
+            <div class="modal-body">
+                <form th:action="@{/updateTransaction}" method="post">
+                    <input type="hidden" name="id" id="editId">
+                    <input type="number" name="amount" id="editAmount" class="form-control mb-2" step="any" required>
+                    <input type="text" name="description" id="editDescription" class="form-control mb-2" pattern="[a-zA-Z\s]+" title="Letters only" required>
+
+                    <select name="category" id="editCategory" class="form-select mb-3">
+                        <optgroup label="Income">
+                            <option value="Salary">Salary</option>
+                            <option value="Business">Business</option>
+                            <option value="Freelance">Freelance</option>
+                            <option value="Investment">Investment</option>
+                            <option value="Rental">Rental</option>
+                            <option value="Gift">Gift</option>
+                            <option value="Refund">Refund</option>
+                            <option value="Interest">Interest</option>
+                        </optgroup>
+                        <optgroup label="Expense">
+                            <option value="Food">Food</option>
+                            <option value="Transport">Transport</option>
+                            <option value="Shopping">Shopping</option>
+                            <option value="Utilities">Utilities</option>
+                            <option value="Medical">Medical</option>
+                            <option value="Entertainment">Entertainment</option>
+                            <option value="Debt Pay">Debt Payment</option>
+                            <option value="Groceries">Groceries</option>
+                            <option value="Education">Education</option>
+                            <option value="Insurance">Insurance</option>
+                            <option value="Charity">Charity</option>
+                        </optgroup>
+                        <option value="Other">Other</option>
+                    </select>
+
+                    <button type="submit" class="btn btn-primary w-100">Update</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="goalModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content glass">
+            <div class="modal-body">
+                <form th:action="@{/setGoal}" method="post">
+                    <input type="number" name="goalAmount" class="form-control mb-3" placeholder="Target">
+                    <button class="btn btn-success w-100">Save</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script th:inline="javascript">
+    function attemptExpense() {
+        let form = document.getElementById('expenseForm');
+        if (!form.checkValidity()) { form.reportValidity(); return; }
+        let balance = parseFloat(document.getElementById('userBalance').getAttribute('data-balance'));
+        let expense = parseFloat(document.getElementById('expenseInput').value);
+        if (expense > (balance * 0.5)) new bootstrap.Modal(document.getElementById('warningModal')).show();
+        else form.submit();
+    }
+    function openEditModal(id, a, d, c) { document.getElementById('editId').value=id; document.getElementById('editAmount').value=a; document.getElementById('editDescription').value=d; document.getElementById('editCategory').value=c; new bootstrap.Modal(document.getElementById('editModal')).show(); }
+    function openLoanEditModal(id, n, p, a, t) { document.getElementById('editLoanId').value=id; document.getElementById('editLoanName').value=n; document.getElementById('editLoanPhone').value=p; document.getElementById('editLoanAmount').value=a; document.getElementById('editLoanType').value=t; new bootstrap.Modal(document.getElementById('loanEditModal')).show(); }
+
+    Chart.register(ChartDataLabels);
+    var transactions = /*[[${transactions}]]*/ [];
+    var expenseData = {};
+    transactions.forEach(function(t) { if(t.type === 'Expense') expenseData[t.category] = (expenseData[t.category] || 0) + t.amount; });
+
+    new Chart(document.getElementById('expenseChart'), {
+        type: 'doughnut',
+        data: { labels: Object.keys(expenseData), datasets: [{ data: Object.values(expenseData), backgroundColor: ['#ff6384','#36a2eb','#ffce56','#4bc0c0','#9966ff','#ff9f40','#e7e9ed','#76a346','#f0b27a','#8e44ad','#e74c3c','#34495e','#2ecc71','#1abc9c','#f1c40f'], borderWidth: 0 }] },
+        options: { maintainAspectRatio: false, plugins: { legend: { display: true, position: 'right', labels: { boxWidth: 10, font: { size: 10 } } }, datalabels: { color: '#fff', font: { weight: 'bold' }, formatter: (v, ctx) => { let sum = ctx.chart.data.datasets[0].data.reduce((a,b)=>a+b,0); return sum > 0 ? (v*100/sum).toFixed(0)+"%" : ""; } } } }
+    });
+
+    var myDebts = /*[[${myDebts}]]*/ [];
+    var peopleDebts = /*[[${peopleDebts}]]*/ [];
+    var totalMyDebt = myDebts.reduce((a, b) => a + b.amount, 0);
+    var totalReceivable = peopleDebts.reduce((a, b) => a + b.amount, 0);
+
+    new Chart(document.getElementById('loanChart'), {
+        type: 'bar',
+        data: { labels: ['I Owe', 'Owes Me'], datasets: [{ data: [totalMyDebt, totalReceivable], backgroundColor: ['#dc3545', '#198754'], borderRadius: 5 }] },
+        options: { maintainAspectRatio: false, plugins: { legend: { display: false }, datalabels: { color: '#000', anchor: 'end', align: 'top', formatter: (v) => '৳' + v } }, scales: { y: { beginAtZero: true, display: false }, x: { grid: { display: false } } } }
+    });
+</script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

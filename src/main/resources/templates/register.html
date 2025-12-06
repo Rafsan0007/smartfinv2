@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <title>Register - SmartFin</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%); height: 100vh; display: flex; align-items: center; justify-content: center; }
+        .glass-card { background: rgba(255,255,255,0.8); backdrop-filter: blur(10px); border-radius: 20px; border: 1px solid white; box-shadow: 0 10px 30px rgba(0,0,0,0.1); width: 400px; padding: 2rem; }
+        .logo-icon { font-size: 3rem; color: #11998e; }
+        .pass-wrapper { position: relative; }
+        .toggle-btn { position: absolute; right: 15px; top: 50%; transform: translateY(-50%); cursor: pointer; color: #666; border: none; background: none; }
+    </style>
+</head>
+<body>
+<div class="glass-card text-center">
+    <i class="fas fa-user-shield logo-icon mb-3"></i>
+    <h3 class="fw-bold text-secondary mb-3">Secure Sign Up</h3>
+
+    <form th:action="@{/saveUser}" th:object="${user}" method="post" onsubmit="return validateForm()">
+        <div class="mb-3">
+            <input type="text" th:field="*{username}" class="form-control rounded-pill p-2 ps-3" placeholder="Choose Username" required>
+        </div>
+
+        <div class="mb-2 pass-wrapper">
+            <input type="password" id="passwordField" th:field="*{password}" class="form-control rounded-pill p-2 ps-3" placeholder="Password (e.g. Pass@123)" required>
+            <button type="button" class="toggle-btn" onclick="togglePassword()">
+                <i class="fas fa-eye" id="eyeIcon"></i>
+            </button>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mb-3 px-2">
+            <small id="strengthText" class="text-muted" style="font-size: 0.8rem;">Strength: <span class="fw-bold">-</span></small>
+            <button type="button" onclick="generateStrongPass()" class="btn btn-sm btn-link text-decoration-none fw-bold p-0">
+                <i class="fas fa-magic"></i> Generate
+            </button>
+        </div>
+
+        <div id="errorBox" class="alert alert-danger p-2 small" style="display:none;"></div>
+
+        <button type="submit" class="btn btn-primary w-100 rounded-pill fw-bold">Create Account</button>
+    </form>
+
+    <div class="mt-3">
+        <a href="/login" class="text-decoration-none text-muted small">Already have an account? Login</a>
+    </div>
+</div>
+
+<script>
+    // 1. Toggle Visibility (Hide/Show Numbers)
+    function togglePassword() {
+        const field = document.getElementById("passwordField");
+        const icon = document.getElementById("eyeIcon");
+
+        if (field.type === "password") {
+            field.type = "text"; // Show numbers
+            icon.classList.remove("fa-eye");
+            icon.classList.add("fa-eye-slash");
+        } else {
+            field.type = "password"; // Hide numbers
+            icon.classList.remove("fa-eye-slash");
+            icon.classList.add("fa-eye");
+        }
+    }
+
+    // 2. Generate Strong Password
+    function generateStrongPass() {
+        const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%&*";
+        let pass = "";
+        for (let i = 0; i < 12; i++) pass += chars.charAt(Math.floor(Math.random() * chars.length));
+
+        const field = document.getElementById("passwordField");
+        field.value = pass;
+        field.type = "text"; // Show it briefly so user can copy
+        document.getElementById("eyeIcon").classList.remove("fa-eye");
+        document.getElementById("eyeIcon").classList.add("fa-eye-slash");
+        checkStrength(pass);
+    }
+
+    // 3. Real-time Strength Checker
+    document.getElementById("passwordField").addEventListener("input", function() {
+        checkStrength(this.value);
+    });
+
+    function checkStrength(password) {
+        const strengthText = document.getElementById("strengthText");
+        if(password.length === 0) { strengthText.innerHTML = "Strength: -"; return; }
+
+        // Criteria
+        const hasLen = password.length >= 6;
+        const hasSym = /[!@#$%^&*(),.?":{}|<>]/.test(password);
+
+        if(hasLen && hasSym) {
+            strengthText.innerHTML = "Strength: <span class='text-success'>Strong</span>";
+        } else {
+            strengthText.innerHTML = "Strength: <span class='text-danger'>Weak</span>";
+        }
+    }
+
+    // 4. Submit Validation (Blocks Weak Passwords)
+    function validateForm() {
+        const pass = document.getElementById("passwordField").value.trim();
+        const errorBox = document.getElementById("errorBox");
+
+        // Must be 6+ chars AND contain a symbol
+        const strongRegex = /(?=.*[!@#$%^&*])/;
+
+        if (pass.length < 6 || !strongRegex.test(pass)) {
+            errorBox.style.display = "block";
+            errorBox.innerHTML = "Password too weak! Use 6+ chars and a symbol (@, $, #).";
+            return false; // STOP SUBMIT
+        }
+        return true; // ALLOW SUBMIT
+    }
+</script>
+</body>
+</html>
